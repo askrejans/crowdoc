@@ -217,12 +217,28 @@ func spaceBefore(a, b *word) bool {
 		return gap > 0.2*max(a.size, b.size)
 	}
 	// OCR engines report whole words with tight boxes: two of them are two
-	// words even when the gap is narrow. Single characters may still be
-	// glyph-level boxes, so they keep the geometric rule.
-	if a.ocr && b.ocr && utf8.RuneCountInString(a.text) > 1 && utf8.RuneCountInString(b.text) > 1 {
-		return gap > -0.3*sz
+	// words even when the gap is narrow. Keep a tight threshold for 1-char
+	// Latin/Cyrillic words (e.g. "a", "I", "à") while avoiding spurious spaces
+	// inside CJK character runs.
+	if a.ocr && b.ocr {
+		ra, rb := utf8.RuneCountInString(a.text), utf8.RuneCountInString(b.text)
+		if ra > 1 && rb > 1 {
+			return gap > -0.3*sz
+		}
+		if (ra == 1 || rb == 1) && !isCJKWord(a.text) && !isCJKWord(b.text) {
+			return gap > 0.04*sz
+		}
 	}
 	return gap > 0.12*sz
+}
+
+func isCJKWord(s string) bool {
+	for _, r := range s {
+		if (r >= 0x4E00 && r <= 0x9FFF) || (r >= 0x3040 && r <= 0x30FF) || (r >= 0xAC00 && r <= 0xD7AF) {
+			return true
+		}
+	}
+	return false
 }
 
 // text returns the plain text of the line.
