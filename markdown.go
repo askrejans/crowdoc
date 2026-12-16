@@ -121,7 +121,11 @@ func WriteMarkdown(res *MarkdownResult, file string) error {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		p := filepath.Join(dir, filepath.FromSlash(n))
+		rel := filepath.Clean(filepath.FromSlash(n))
+		if !filepath.IsLocal(rel) {
+			return fmt.Errorf("markdown asset path escapes output directory: %q", n)
+		}
+		p := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}

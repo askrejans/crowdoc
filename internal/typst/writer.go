@@ -284,7 +284,7 @@ func (w *writer) list(l *ast.List) string {
 	fn := "list"
 	if l.Ordered {
 		fn = "enum"
-		if l.Start > 1 || l.Start < 0 {
+		if l.Start > 1 {
 			args = append(args, "start: "+strconv.Itoa(l.Start))
 		}
 		switch l.Style {
@@ -347,7 +347,7 @@ func (w *writer) div(d *ast.Div) string {
 		}
 	}
 	if len(d.Title) > 0 {
-		body = "*" + w.inlinesAtStart(d.Title) + "*\n\n" + body
+		body = "#strong[" + w.inlinesAtStart(d.Title) + "]\n\n" + body
 	}
 	return body
 }
@@ -440,7 +440,7 @@ func typstLength(v string) string {
 	num := strings.TrimRight(v, "abcdefghijklmnopqrstuvwxyz%")
 	unit := v[len(num):]
 	f, err := strconv.ParseFloat(strings.TrimSpace(num), 64)
-	if err != nil || f <= 0 || math.IsInf(f, 0) {
+	if err != nil || math.IsNaN(f) || f <= 0 || math.IsInf(f, 0) {
 		return ""
 	}
 	switch unit {

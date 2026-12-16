@@ -16,12 +16,21 @@ type placedCell struct {
 
 // gridLayout places cells on a grid, honouring row and column spans, and
 // returns the column count.
-func gridLayout(rows []ast.Row) ([][]placedCell, int) {
+func gridLayout(rows []ast.Row, sectionEnds ...int) ([][]placedCell, int) {
 	occupied := map[[2]int]bool{}
 	placed := make([][]placedCell, len(rows))
 	cols := 0
+	sectionLimit := func(r int) int {
+		for _, end := range sectionEnds {
+			if r < end {
+				return end
+			}
+		}
+		return len(rows)
+	}
 	for r, row := range rows {
 		c := 0
+		limit := sectionLimit(r)
 		for _, cell := range row.Cells {
 			cs, rs := max(cell.ColSpan, 1), max(cell.RowSpan, 1)
 			// A free starting column can still span into an earlier row's cell.
@@ -33,8 +42,8 @@ func gridLayout(rows []ast.Row) ([][]placedCell, int) {
 					offset++
 				}
 			}
-			if r+rs > len(rows) {
-				rs = len(rows) - r
+			if r+rs > limit {
+				rs = limit - r
 				cell.RowSpan = rs
 			}
 			for dr := 0; dr < rs; dr++ {
@@ -64,7 +73,7 @@ func (w *writer) table(t *ast.Table) string {
 	if len(all) == 0 {
 		return ""
 	}
-	placed, ncols := gridLayout(all)
+	placed, ncols := gridLayout(all, len(t.Head), len(all)-len(t.Foot), len(all))
 	if ncols == 0 {
 		return ""
 	}

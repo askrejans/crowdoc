@@ -134,7 +134,7 @@ func (f *file) applyFilter(fl name, data []byte, parms dict) ([]byte, error) {
 // inflate decodes zlib data, tolerating a missing header, bad checksums and
 // truncation (whatever was decoded is returned).
 func inflate(data []byte, lim int64) ([]byte, error) {
-	var r io.Reader
+	var r io.ReadCloser
 	zr, err := zlib.NewReader(bytes.NewReader(data))
 	if err == nil {
 		r = zr
@@ -143,10 +143,13 @@ func inflate(data []byte, lim int64) ([]byte, error) {
 	}
 	var buf bytes.Buffer
 	_, err = io.Copy(&buf, io.LimitReader(r, lim+1))
+	_ = r.Close()
 	if err != nil && buf.Len() == 0 && len(data) > 2 {
 		// Some writers emit raw deflate data after a bogus header.
 		buf.Reset()
-		_, err = io.Copy(&buf, io.LimitReader(flate.NewReader(bytes.NewReader(data[2:])), lim+1))
+		fr := flate.NewReader(bytes.NewReader(data[2:]))
+		_, err = io.Copy(&buf, io.LimitReader(fr, lim+1))
+		_ = fr.Close()
 		if err != nil && buf.Len() == 0 {
 			return nil, errors.New("corrupt compressed stream")
 		}

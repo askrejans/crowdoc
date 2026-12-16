@@ -95,7 +95,10 @@ func OpenZip(data []byte, limits Limits) (*Zip, error) {
 	}
 	z := &Zip{r: r, files: map[string]*zip.File{}, lower: map[string]*zip.File{}, budget: limits.MaxUnpacked, limits: limits}
 	for _, f := range r.File {
-		name := strings.TrimPrefix(strings.ReplaceAll(f.Name, `\`, "/"), "/")
+		name := CleanZipPath(f.Name)
+		if name == "" {
+			continue
+		}
 		z.files[name] = f
 		z.lower[strings.ToLower(name)] = f
 	}

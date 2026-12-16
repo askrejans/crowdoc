@@ -81,7 +81,7 @@ func Render(doc *ast.Document, o Options) (*Bundle, error) {
 		return nil, err
 	}
 
-	w := &writer{hooks: o.Hooks, labels: collectLabels(doc), unsafe: o.Unsafe, referenceTitle: doc.Meta.ReferenceSectionTitle}
+	w := &writer{hooks: o.Hooks, labels: collectLabels(doc, o.Hooks), unsafe: o.Unsafe, referenceTitle: doc.Meta.ReferenceSectionTitle}
 	w.linksNote = o.Style.LinksAsNotes
 	if doc.Meta.LinksAsNotes != nil {
 		w.linksNote = *doc.Meta.LinksAsNotes
@@ -120,7 +120,7 @@ func Render(doc *ast.Document, o Options) (*Bundle, error) {
 	}, nil
 }
 
-func collectLabels(doc *ast.Document) map[string]bool {
+func collectLabels(doc *ast.Document, hooks Hooks) map[string]bool {
 	labels := map[string]bool{}
 	ast.WalkBlocks(doc.Blocks, func(b ast.Block) bool {
 		switch n := b.(type) {
@@ -133,12 +133,21 @@ func collectLabels(doc *ast.Document) map[string]bool {
 		case *ast.Table:
 			labels[n.Attr.ID] = true
 		case *ast.MathBlock:
-			labels[n.Label] = true
+			if n.Label != "" {
+				labels[n.Label] = true
+			} else if hooks.Math != nil {
+				if label := hooks.Math(n.TeX).Label; label != "" {
+					labels[label] = true
+				}
+			}
 		case *ast.CodeBlock:
 			labels[n.Attr.ID] = true
 		case *ast.Div:
-			if calloutKinds[firstClass(n.Attr)] {
-				labels[n.Attr.ID] = true
+			for _, cl := range n.Attr.Classes {
+				if calloutKinds[cl] {
+					labels[n.Attr.ID] = true
+					break
+				}
 			}
 		case *ast.ReferenceList:
 			for _, e := range n.Entries {
@@ -147,6 +156,14 @@ func collectLabels(doc *ast.Document) map[string]bool {
 		}
 		return true
 	})
+	if hooks.Bibliography != nil {
+		entries, _, _ := hooks.Bibliography()
+		for _, e := range entries {
+			if e.ID != "" {
+				labels[e.ID] = true
+			}
+		}
+	}
 	ast.WalkInlines(doc.Blocks, func(in ast.Inline) {
 		if sp, ok := in.(*ast.Span); ok && sp.Attr.ID != "" {
 			labels[sp.Attr.ID] = true

@@ -130,7 +130,7 @@ func (c *conv) table(t *html.Node) []ast.Block {
 	for len(tbl.Body) > 0 && emptyRow(tbl.Body[len(tbl.Body)-1]) {
 		tbl.Body = tbl.Body[:len(tbl.Body)-1]
 	}
-	if len(tbl.Head) == 0 && len(tbl.Body) > 1 && allBold(tbl.Body[0]) {
+	if len(tbl.Head) == 0 && len(tbl.Body) > 1 && allBold(tbl.Body[0]) && !hasRowSpan(tbl.Body[0]) {
 		tbl.Head = []ast.Row{unbold(tbl.Body[0])}
 		tbl.Body = tbl.Body[1:]
 	}
@@ -402,4 +402,13 @@ func (c *conv) unwrapLayout(rows []rowNode, caption []ast.Inline) []ast.Block {
 		out = append([]ast.Block{&ast.Para{Inlines: caption}}, out...)
 	}
 	return out
+}
+
+func hasRowSpan(r ast.Row) bool {
+	for _, c := range r.Cells {
+		if c.RowSpan > 1 {
+			return true
+		}
+	}
+	return false
 }

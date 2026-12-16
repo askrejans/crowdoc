@@ -429,12 +429,20 @@ func ensureIDs(doc *ast.Document) {
 		if id == nil || *id == "" {
 			return true
 		}
-		*id = SanitizeID(*id)
-		if n := seen[*id]; n > 0 {
-			seen[*id] = n + 1
-			*id = *id + "-" + itoa(n+1)
+		base := SanitizeID(*id)
+		if seen[base] == 0 {
+			seen[base] = 1
+			*id = base
 		} else {
-			seen[*id] = 1
+			n := seen[base] + 1
+			cand := base + "-" + itoa(n)
+			for seen[cand] > 0 {
+				n++
+				cand = base + "-" + itoa(n)
+			}
+			seen[base] = n
+			seen[cand] = 1
+			*id = cand
 		}
 		return true
 	})

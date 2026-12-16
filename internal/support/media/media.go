@@ -176,18 +176,29 @@ func (r *Resolver) loadSource(src string) (string, []byte, error) {
 	if !r.o.AllowLocalFiles {
 		return "", nil, errors.New("local files are not accessible for this document")
 	}
-	p := src
-	if unescaped, err := url.PathUnescape(p); err == nil && !fileExists(p) {
-		p = unescaped
+	resolveLocal := func(candidate string) (string, error) {
+		if r.o.RestrictToBase {
+			return r.confined(candidate)
+		}
+		if !filepath.IsAbs(candidate) {
+			return filepath.Join(r.o.BaseDir, filepath.FromSlash(candidate)), nil
+		}
+		return candidate, nil
 	}
-	if r.o.RestrictToBase {
-		safe, err := r.confined(p)
+	p, err := resolveLocal(src)
+	if err != nil {
+		if unescaped, uerr := url.PathUnescape(src); uerr == nil && unescaped != src {
+			p, err = resolveLocal(unescaped)
+		}
 		if err != nil {
 			return "", nil, err
 		}
-		p = safe
-	} else if !filepath.IsAbs(p) {
-		p = filepath.Join(r.o.BaseDir, filepath.FromSlash(p))
+	} else if !fileExists(p) {
+		if unescaped, uerr := url.PathUnescape(src); uerr == nil && unescaped != src {
+			if alt, aerr := resolveLocal(unescaped); aerr == nil && fileExists(alt) {
+				p = alt
+			}
+		}
 	}
 	f, err := os.Open(p)
 	if err != nil {

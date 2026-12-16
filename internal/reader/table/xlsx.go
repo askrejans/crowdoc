@@ -202,7 +202,7 @@ func (x *xlsxReader) lookup(ref string) []string {
 		name = strings.ReplaceAll(name[1:len(name)-1], "''", "'")
 	}
 	c1, r1, c2, r2, ok := rangeRef(ref[i+1:])
-	if !ok || (c2-c1+1)*(r2-r1+1) > maxChartPoints {
+	if !ok || c1 > c2 || r1 > r2 || c2-c1+1 > maxChartPoints || r2-r1+1 > maxChartPoints || (c2-c1+1)*(r2-r1+1) > maxChartPoints {
 		return nil
 	}
 	ps, err := x.sheetNamed(name)
