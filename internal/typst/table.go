@@ -160,7 +160,7 @@ func (w *writer) table(t *ast.Table) string {
 		if t.Caption != nil {
 			cap = content(w.inlinesAtStart(t.Caption))
 		}
-		return "#figure(" + tbl + ", caption: " + cap + ", kind: table)" + labelSuffix(t.Attr.ID)
+		return "#figure(" + tbl + ", caption: " + cap + ", kind: table)" + w.label(t.Attr.ID)
 	}
 	return "#align(center, " + tbl + ")"
 }

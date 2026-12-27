@@ -3,7 +3,6 @@ package pdf
 import (
 	"bytes"
 	"encoding/xml"
-	"io"
 	"regexp"
 	"strings"
 
@@ -126,7 +125,7 @@ func parseXMP(data []byte) xmpInfo {
 	inLi := false
 	for {
 		tok, err := dec.Token()
-		if err == io.EOF || err != nil {
+		if err != nil {
 			break
 		}
 		switch t := tok.(type) {

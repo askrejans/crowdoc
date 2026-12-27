@@ -16,7 +16,7 @@ https://github.com/askrejans/crowdoc
 
 Usage:
   crowdoc [options] <input> [output.pdf]     Convert one document
-  crowdoc --batch <dir> [outdir] [options]   Convert every document in a folder (parallel)
+  crowdoc --batch <dir> [outdir] [options]   Convert every document in a folder (parallel); with --markdown, to Markdown
   crowdoc --watch <input> [options]          Rebuild on every save
   crowdoc engine install|status              Install or check the Typst engine (~15 MB)
   crowdoc fonts install [sets…]|list         Install curated open-source font sets

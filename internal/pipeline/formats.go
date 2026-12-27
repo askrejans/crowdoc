@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -136,9 +135,9 @@ func DetectFormat(name string, data []byte) (Format, error) {
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
 	case ".xls":
-		return "", fmt.Errorf("legacy .xls workbooks are not supported; save the file as .xlsx")
+		return "", rd.Unsupported("legacy .xls workbooks are not supported; save the file as .xlsx")
 	case ".doc":
-		return "", fmt.Errorf("legacy .doc files are not supported; save the file as .docx")
+		return "", rd.Unsupported("legacy .doc files are not supported; save the file as .docx")
 	}
 	for _, e := range formatTable {
 		for _, x := range e.info.Extensions {
@@ -150,7 +149,7 @@ func DetectFormat(name string, data []byte) (Format, error) {
 	if looksLikeText(data) {
 		return FormatMarkdown, nil
 	}
-	return "", fmt.Errorf("unrecognised input format %q", ext)
+	return "", rd.Unsupported("unrecognised input format %q", ext)
 }
 
 func sniffFormat(data []byte) Format {

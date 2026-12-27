@@ -23,6 +23,8 @@ import (
 	"github.com/askrejans/crowdoc/v2/ast"
 	"github.com/askrejans/crowdoc/v2/internal/engine"
 	"github.com/askrejans/crowdoc/v2/internal/pipeline"
+	"github.com/askrejans/crowdoc/v2/internal/reader/pdf"
+	"github.com/askrejans/crowdoc/v2/internal/reader/rd"
 )
 
 // Version is the library version.
@@ -117,6 +119,22 @@ type CompileError = engine.CompileError
 
 // ErrEngineNotFound is returned when no Typst executable is available.
 var ErrEngineNotFound = engine.ErrNotFound
+
+// Errors a source can be rejected with; match them with [errors.Is].
+var (
+	// ErrNoInput: the source has neither a path, data nor a document.
+	ErrNoInput = pipeline.ErrNoInput
+	// ErrUnsupportedFormat: the input is not a format crowdoc reads.
+	ErrUnsupportedFormat = rd.ErrUnsupported
+	// ErrPasswordProtected: the PDF cannot be opened without a password,
+	// or is encrypted in a way crowdoc does not read.
+	ErrPasswordProtected = pdf.ErrPassword
+	// ErrNoTextLayer: the PDF holds only page images and needs OCR first.
+	ErrNoTextLayer = pdf.ErrNoText
+	// ErrTooLarge: the input exceeds the limits that protect against
+	// decompression bombs.
+	ErrTooLarge = rd.ErrLimit
+)
 
 // Bundle is a self-contained Typst project.
 type Bundle struct {

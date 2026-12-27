@@ -6,7 +6,6 @@ package normalize
 import (
 	"regexp"
 	"strings"
-	"unicode"
 
 	"github.com/askrejans/crowdoc/v2/ast"
 )
@@ -234,6 +233,8 @@ func detectManualNumbering(doc *ast.Document) {
 
 var refPrefixes = []string{"fig:", "tbl:", "sec:", "eq:", "lst:", "tab:", "chap:", "app:"}
 
+var texLabelRe = regexp.MustCompile(`\\label\s*\{([^{}]+)\}`)
+
 func hasRefPrefix(key string) bool {
 	for _, p := range refPrefixes {
 		if strings.HasPrefix(key, p) {
@@ -257,6 +258,9 @@ func resolveCrossRefs(doc *ast.Document) []string {
 			labels[n.Attr.ID] = true
 		case *ast.MathBlock:
 			labels[n.Label] = true
+			for _, m := range texLabelRe.FindAllStringSubmatch(n.TeX, -1) {
+				labels[strings.TrimSpace(m[1])] = true // "$$ … \label{eq:x} $$"
+			}
 		case *ast.CodeBlock:
 			labels[n.Attr.ID] = true
 		case *ast.Div:
@@ -410,69 +414,8 @@ func eachInlines(ins *[]ast.Inline, fn func(*[]ast.Inline)) {
 }
 
 // ---------------------------------------------------------------------------
-// Identifiers and clean-up
+// Clean-up
 // ---------------------------------------------------------------------------
-
-// ensureIDs makes heading identifiers unique so they can serve as labels.
-func ensureIDs(doc *ast.Document) {
-	seen := map[string]int{}
-	ast.WalkBlocks(doc.Blocks, func(b ast.Block) bool {
-		var id *string
-		switch n := b.(type) {
-		case *ast.Heading:
-			id = &n.Attr.ID
-		case *ast.Figure:
-			id = &n.Attr.ID
-		case *ast.Table:
-			id = &n.Attr.ID
-		}
-		if id == nil || *id == "" {
-			return true
-		}
-		base := SanitizeID(*id)
-		if seen[base] == 0 {
-			seen[base] = 1
-			*id = base
-		} else {
-			n := seen[base] + 1
-			cand := base + "-" + itoa(n)
-			for seen[cand] > 0 {
-				n++
-				cand = base + "-" + itoa(n)
-			}
-			seen[base] = n
-			seen[cand] = 1
-			*id = cand
-		}
-		return true
-	})
-}
-
-// SanitizeID keeps letters, digits and "-_:." so identifiers are valid
-// labels in every output format.
-func SanitizeID(s string) string {
-	var sb strings.Builder
-	for _, r := range strings.TrimSpace(s) {
-		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' || r == ':' || r == '.':
-			sb.WriteRune(r)
-		case unicode.IsSpace(r):
-			sb.WriteByte('-')
-		}
-	}
-	out := strings.Trim(sb.String(), "-.:")
-	if out != "" && !unicode.IsLetter([]rune(out)[0]) {
-		out = "id-" + out
-	}
-	return out
-}
-
-func itoa(n int) string {
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return itoa(n/10) + string(rune('0'+n%10))
-}
 
 // dropEmpty removes empty paragraphs and collapses repeated rules.
 func dropEmpty(blocks []ast.Block) []ast.Block {

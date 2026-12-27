@@ -21,14 +21,14 @@ var oleMagic = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
 // sheet becomes a section; charts become data tables and pictures figures.
 func ReadXLSX(ctx context.Context, data []byte, o rd.Options) (*ast.Document, []string, error) {
 	if bytes.HasPrefix(data, oleMagic) {
-		return nil, nil, errors.New("legacy .xls workbooks are not supported; save as .xlsx")
+		return nil, nil, rd.Unsupported("legacy .xls workbooks are not supported; save as .xlsx")
 	}
 	z, err := rd.OpenZip(data, o.Limits)
 	if err != nil {
 		return nil, nil, fmt.Errorf("not a valid XLSX workbook: %w", err)
 	}
 	if z.Has("xl/workbook.bin") {
-		return nil, nil, errors.New("binary .xlsb workbooks are not supported; save as .xlsx")
+		return nil, nil, rd.Unsupported("binary .xlsb workbooks are not supported; save as .xlsx")
 	}
 	x := &xlsxReader{
 		ctx:      ctx,
@@ -453,7 +453,7 @@ func (x *xlsxReader) worksheet(path, name string) (*parsedSheet, error) {
 	d := newDecoder(data)
 	for {
 		tok, err := d.RawToken()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

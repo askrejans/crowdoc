@@ -78,7 +78,7 @@ working in v2.
 
 ```
 crowdoc [options] <input> [output.pdf]
-crowdoc --batch <dir> [outdir]
+crowdoc --batch <dir> [outdir]                 # add --markdown for Markdown instead of PDFs
 crowdoc --watch <input>
 crowdoc engine install|status
 crowdoc fonts install [core|extended|cjk|emoji|all]…|list

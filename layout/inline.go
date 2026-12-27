@@ -73,7 +73,7 @@ func (d *doc) inlines(lines []*line, o inlineOpts) []ast.Inline {
 	}
 	for i := range toks {
 		if strings.ContainsRune(toks[i].text, '­') {
-			toks[i].text = strings.ReplaceAll(toks[i].text, "­", "")
+			toks[i].text = strings.ReplaceAll(toks[i].text, "\u00ad", "")
 		}
 	}
 	return buildInlines(toks)

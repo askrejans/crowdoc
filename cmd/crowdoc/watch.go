@@ -37,7 +37,9 @@ func runWatch(ctx context.Context, c *cli, opts crowdoc.Options, stdout, stderr 
 	ticker := time.NewTicker(300 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		if s := stamp(); s != last {
+		// Editors that save by renaming leave a moment without the file.
+		_, missing := os.Stat(c.input)
+		if s := stamp(); s != last && (missing == nil || last == "") {
 			last = s
 			if err := convertOne(ctx, c, c.input, c.output, opts, stdout, stderr); err != nil {
 				fmt.Fprintln(stderr, "crowdoc:", err)

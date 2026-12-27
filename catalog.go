@@ -74,7 +74,7 @@ func WriteBundle(b *Bundle, dir string) error {
 	sort.Strings(names)
 	for _, n := range names {
 		clean := filepath.Clean(filepath.FromSlash(n))
-		if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
+		if !filepath.IsLocal(clean) || clean == "." {
 			return fmt.Errorf("invalid bundle path %q", n)
 		}
 		p := filepath.Join(dir, clean)
@@ -180,6 +180,12 @@ func FontDirs(extra []string) []string { return fonts.SearchDirs(extra...) }
 // InstallFonts downloads font sets ("core", "extended", "cjk", "emoji",
 // "all") or individual families into the font cache, verifying checksums.
 func InstallFonts(ctx context.Context, sets []string, progress func(family string, done, total int64)) error {
+	return InstallFontsTo(ctx, fonts.DefaultDir(), sets, progress)
+}
+
+// InstallFontsTo is [InstallFonts] into a directory of the caller's choice.
+// Pass that directory in Options.FontDirs to use the fonts.
+func InstallFontsTo(ctx context.Context, dir string, sets []string, progress func(family string, done, total int64)) error {
 	var setNames, families []string
 	for _, s := range sets {
 		switch strings.ToLower(s) {
@@ -189,7 +195,7 @@ func InstallFonts(ctx context.Context, sets []string, progress func(family strin
 			families = append(families, s)
 		}
 	}
-	return fonts.Install(ctx, fonts.DefaultDir(), setNames, families, progress)
+	return fonts.Install(ctx, dir, setNames, families, progress)
 }
 
 // Language describes a supported document language.
@@ -274,19 +280,23 @@ func FormatReferences(files map[string][]byte, keys []string, style, lang string
 	return out, nil
 }
 
+// markdownEscaper protects reference text ("Learning C* [draft]"); it leaves
+// "_", which is literal inside words, alone.
+var markdownEscaper = strings.NewReplacer(`\`, `\\`, "*", `\*`, "[", `\[`, "]", `\]`, "`", "\\`", "<", `\<`)
+
 func inlineMarkdown(ins []ast.Inline) string {
 	var sb strings.Builder
 	for _, in := range ins {
 		switch n := in.(type) {
 		case *ast.Text:
-			sb.WriteString(n.Value)
+			sb.WriteString(markdownEscaper.Replace(n.Value))
 		case *ast.Emph:
 			sb.WriteString("*" + inlineMarkdown(n.Inlines) + "*")
 		case *ast.Strong:
 			sb.WriteString("**" + inlineMarkdown(n.Inlines) + "**")
 		case *ast.Link:
 			text := inlineMarkdown(n.Inlines)
-			if text == n.URL || strings.HasPrefix(n.URL, "#") {
+			if ast.PlainText(n.Inlines) == n.URL || strings.HasPrefix(n.URL, "#") {
 				sb.WriteString(text)
 			} else {
 				sb.WriteString("[" + text + "](" + n.URL + ")")

@@ -1,6 +1,6 @@
 # crowdoc — development guide
 
-Module `github.com/askrejans/crowdoc/v2` (Go 1.27.3). GPL-3.0. A general-purpose
+Module `github.com/askrejans/crowdoc/v2` (Go 1.27.5). GPL-3.0. A general-purpose
 open-source library and CLI: keep everything generic — no references to any
 particular product, company deployment or service that uses it.
 
@@ -23,6 +23,7 @@ reader ──▶ *ast.Document ──normalize──▶ citations (transform/cit
 | `internal/transform/cite` | BibTeX/CSL/RIS/NBIB parsing and APA, Chicago, IEEE, Harvard, Vancouver, MLA formatting |
 | `internal/mathconv/*` | OMML → LaTeX, MathML → LaTeX, LaTeX math → Typst math |
 | `internal/typst` | Typst writer, styles (`styles/*.typ`), shared library (`assets/crowdoc.typ`), palettes |
+| `internal/support/doctype` | Document kind from a title or declared type, by keyword in many languages |
 | `internal/support/media` | Image resolution, sniffing, sizing, conversion, path confinement |
 | `internal/support/fonts` | Font catalogue, pairings, installer, scanner (Typst-compatible family names) |
 | `internal/support/locale` | 40-language captions, labels, dates, language detection |
@@ -44,6 +45,12 @@ reader ──▶ *ast.Document ──normalize──▶ citations (transform/cit
 - Typst pitfalls: `color`, `left`, `right`, `top`, `terms`, `as` are builtins or
   keywords — never shadow them; quote dictionary keys that are keywords;
   a `;` right after an embedded call is consumed.
+
+## Releasing
+
+Set `Version` in `internal/pipeline/types.go` before tagging: it is what
+`crowdoc --version` and the generated files report, and nothing else ties it
+to the tag.
 
 ## Testing
 

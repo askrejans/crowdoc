@@ -3,6 +3,7 @@ package docx
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"io"
 	"strings"
 	"unicode/utf16"
@@ -133,14 +134,14 @@ func parseXML(data []byte) (*node, error) {
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil, io.ErrUnexpectedEOF
 			}
 			return nil, err
 		}
 		if se, ok := tok.(xml.StartElement); ok {
 			n, err := readElement(dec, se)
-			if err != nil && err != io.EOF {
+			if err != nil && !errors.Is(err, io.EOF) {
 				return n, err
 			}
 			return n, nil
@@ -202,8 +203,6 @@ func charsetReader(label string, r io.Reader) (io.Reader, error) {
 // ---------------------------------------------------------------------------
 // node accessors (all nil-safe)
 
-func (n *node) is(ns, name string) bool { return n != nil && n.name == name && n.ns == ns }
-
 // child returns the first child with the given local name in any namespace.
 func (n *node) child(name string) *node {
 	if n == nil {
@@ -211,19 +210,6 @@ func (n *node) child(name string) *node {
 	}
 	for _, k := range n.kids {
 		if k.name == name {
-			return k
-		}
-	}
-	return nil
-}
-
-// childNS returns the first child with the given namespace and local name.
-func (n *node) childNS(ns, name string) *node {
-	if n == nil {
-		return nil
-	}
-	for _, k := range n.kids {
-		if k.name == name && k.ns == ns {
 			return k
 		}
 	}

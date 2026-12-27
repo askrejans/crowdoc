@@ -2,9 +2,11 @@ package table
 
 import (
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // builtinFormats are the format codes of the built-in number format ids
@@ -101,17 +103,69 @@ func formatNumber(v float64, code string, date1904 bool) (string, cellKind) {
 		if s, ok := formatDate(v, p, date1904); ok {
 			return s, kDate
 		}
+		// Outside the calendar (spreadsheets show "####"): the value itself
+		// is the only honest rendering.
+		return generalNumber(v), kNumber
 	}
-	sections := splitSections(code)
-	sec := sections[0]
-	neg := v < 0
+	sec, v, neg := pickSection(v, splitSections(code))
+	return formatSection(v, neg, sec), kNumber
+}
+
+// pickSection selects the section of a format code that applies to v. It
+// returns the value to show and whether a minus sign is still to be added:
+// a section for negative numbers brings its own.
+func pickSection(v float64, sections []string) (string, float64, bool) {
+	conds := make([]func(float64) bool, len(sections))
+	conditional := false
+	for i, s := range sections[:min(len(sections), 2)] {
+		conds[i] = sectionCondition(s)
+		conditional = conditional || conds[i] != nil
+	}
+	if conditional {
+		for i, cond := range conds {
+			switch {
+			case cond != nil && cond(v), // "[>=1000]0.0,\"k\""
+				cond == nil && i == 1 && len(sections) > 2 && v < 0,
+				cond == nil && i == len(sections)-1:
+				return sections[i], v, v < 0
+			}
+		}
+		return "General", v, v < 0
+	}
 	switch {
 	case v < 0 && len(sections) >= 2:
-		sec, v, neg = sections[1], -v, false
+		return sections[1], -v, false
 	case v == 0 && len(sections) >= 3:
-		sec = sections[2]
+		return sections[2], v, false
 	}
-	return formatSection(v, neg, sec), kNumber
+	return sections[0], v, v < 0
+}
+
+var conditionRe = regexp.MustCompile(`^\s*(?:\[[^\]<>=]*\]\s*)*\[(<=|>=|<>|<|>|=)\s*(-?\d+(?:\.\d+)?)\]`)
+
+// sectionCondition returns the test of a conditional section, or nil.
+func sectionCondition(sec string) func(float64) bool {
+	m := conditionRe.FindStringSubmatch(sec)
+	if m == nil {
+		return nil
+	}
+	limit, err := strconv.ParseFloat(m[2], 64)
+	if err != nil {
+		return nil
+	}
+	switch m[1] {
+	case "<":
+		return func(v float64) bool { return v < limit }
+	case "<=":
+		return func(v float64) bool { return v <= limit }
+	case ">":
+		return func(v float64) bool { return v > limit }
+	case ">=":
+		return func(v float64) bool { return v >= limit }
+	case "<>":
+		return func(v float64) bool { return v != limit }
+	}
+	return func(v float64) bool { return v == limit }
 }
 
 // splitSections splits a format code on ';' outside quotes and brackets.
@@ -149,11 +203,21 @@ type numPattern struct {
 	expDigits      int
 	placeholders   bool
 	fraction       bool
+	general        bool // "General" or "@": the number as it is
+	// mask holds the integer digits with the literals set between them, as
+	// in "000-00-0000"; empty when the digits are contiguous.
+	mask []maskItem
+}
+
+// maskItem is a digit placeholder, or literal text when lit is set.
+type maskItem struct {
+	digit byte
+	lit   string
 }
 
 func parsePattern(sec string) *numPattern {
 	p := &numPattern{}
-	inDecimals, seenDigit, afterDigits := false, false, false
+	inDecimals, seenDigit, afterDigits, masked := false, false, false, false
 	lit := func(s string) {
 		if seenDigit {
 			p.suffix.WriteString(s)
@@ -173,11 +237,15 @@ func parsePattern(sec string) *numPattern {
 			i += j + 1
 		case '\\':
 			if i+1 < len(sec) {
-				lit(sec[i+1 : i+2])
-				i++
+				_, size := utf8.DecodeRuneInString(sec[i+1:])
+				lit(sec[i+1 : i+1+size])
+				i += size
 			}
-		case '_', '*':
-			i++ // padding and fill characters
+		case '_', '*': // padding and fill characters
+			if i+1 < len(sec) {
+				_, size := utf8.DecodeRuneInString(sec[i+1:])
+				i += size
+			}
 		case '[':
 			j := strings.IndexByte(sec[i:], ']')
 			if j < 0 {
@@ -192,9 +260,19 @@ func parsePattern(sec string) *numPattern {
 			i += j
 		case '0', '#', '?':
 			p.placeholders = true
-			if afterDigits && !inDecimals {
-				// digits after a literal (e.g. a fraction) are not supported
+			if afterDigits && (inDecimals || p.sci) {
 				continue
+			}
+			if !inDecimals {
+				// Literals collected since the last digit turn out to stand
+				// between digits rather than after them.
+				if p.suffix.Len() > 0 {
+					p.mask = append(p.mask, maskItem{lit: p.suffix.String()})
+					p.suffix.Reset()
+					masked = true
+				}
+				p.mask = append(p.mask, maskItem{digit: c})
+				afterDigits = false
 			}
 			seenDigit = true
 			if inDecimals {
@@ -206,7 +284,7 @@ func parsePattern(sec string) *numPattern {
 				p.intZeros++
 			}
 		case '.':
-			if seenDigit || i+1 < len(sec) && strings.ContainsRune("0#?", rune(sec[i+1])) {
+			if !p.general && seenDigit || i+1 < len(sec) && strings.ContainsRune("0#?", rune(sec[i+1])) {
 				inDecimals, seenDigit = true, true
 			} else {
 				lit(".")
@@ -216,8 +294,10 @@ func parsePattern(sec string) *numPattern {
 				lit(",")
 			} else if i+1 < len(sec) && strings.ContainsRune("0#?", rune(sec[i+1])) {
 				p.group = true
-			} else if !inDecimals {
-				p.scale++
+			} else if strings.IndexByte("0#?,", sec[i-1]) >= 0 {
+				p.scale++ // also after decimals: "0.0,"
+			} else {
+				lit(",")
 			}
 		case '%':
 			p.percent++
@@ -237,12 +317,23 @@ func parsePattern(sec string) *numPattern {
 		case '/':
 			p.fraction = true
 		case '@':
+			p.general, seenDigit = true, true
 		default:
-			lit(string(c))
+			if len(sec)-i >= 7 && strings.EqualFold(sec[i:i+7], "General") {
+				p.general, seenDigit = true, true
+				i += 6
+				continue
+			}
+			_, size := utf8.DecodeRuneInString(sec[i:])
+			lit(sec[i : i+size])
+			i += size - 1
 			if seenDigit {
 				afterDigits = true
 			}
 		}
+	}
+	if !masked {
+		p.mask = nil
 	}
 	return p
 }
@@ -253,6 +344,13 @@ func formatSection(v float64, neg bool, sec string) string {
 		return generalNumber(sign(v, neg))
 	}
 	p := parsePattern(sec)
+	if p.general && !p.placeholders {
+		out := strings.TrimSpace(p.prefix.String() + generalNumber(math.Abs(v)) + p.suffix.String())
+		if neg {
+			out = "-" + out
+		}
+		return out
+	}
 	if !p.placeholders || p.fraction {
 		if !p.placeholders && !p.fraction {
 			// A literal-only section (e.g. "-" for zero) shows the literal.
@@ -308,7 +406,9 @@ func fixed(a float64, p *numPattern) string {
 	for len(intPart) < p.intZeros {
 		intPart = "0" + intPart
 	}
-	if p.group && len(intPart) > 3 {
+	if p.mask != nil {
+		intPart = fillMask(intPart, p.mask)
+	} else if p.group && len(intPart) > 3 {
 		var b strings.Builder
 		for i, d := range intPart {
 			if i > 0 && (len(intPart)-i)%3 == 0 {
@@ -325,6 +425,28 @@ func fixed(a float64, p *numPattern) string {
 		return "0"
 	}
 	return intPart
+}
+
+// fillMask sets digits into a mask from the right; digits left over go
+// before the first placeholder: 5551234567 in "(000) 000-0000".
+func fillMask(digits string, mask []maskItem) string {
+	first := 0
+	for mask[first].lit != "" {
+		first++
+	}
+	out := ""
+	for i := len(mask) - 1; i >= 0; i-- {
+		switch m := mask[i]; {
+		case m.lit != "":
+			out = m.lit + out
+		case i == first:
+			out = digits + out
+		case digits != "":
+			out = digits[len(digits)-1:] + out
+			digits = digits[:len(digits)-1]
+		}
+	}
+	return out
 }
 
 // roundDecimal rounds a non-negative value half-up to d decimals on its
@@ -400,7 +522,10 @@ func formatDate(v float64, p dateParts, date1904 bool) (string, bool) {
 		total := int64(math.Round(math.Abs(v) * 86400))
 		h, m, s := total/3600, total/60%60, total%60
 		out := strconv.FormatInt(h, 10) + ":" + pad2(m)
-		if p.seconds {
+		switch {
+		case p.seconds && !p.hours: // "[mm]:ss" counts minutes past the hour
+			out = strconv.FormatInt(total/60, 10) + ":" + pad2(s)
+		case p.seconds:
 			out += ":" + pad2(s)
 		}
 		if v < 0 {

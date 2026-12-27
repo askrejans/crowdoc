@@ -31,8 +31,10 @@ var embeddedFamilies = []string{embeddedSerif, embeddedCM, embeddedMath, embedde
 
 // systemSans are sans families commonly preinstalled on macOS, Windows and
 // Linux. Typst embeds no sans, so these bridge the gap before the final
-// serif fallback when the caller scans system fonts too.
-var systemSans = []string{"Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans", "Liberation Sans", "Noto Sans"}
+// serif fallback when the caller scans system fonts too. The catalogue's own
+// core sans faces come last: hosts that bundle fonts and see no system ones
+// (phones) would otherwise set sans headings in the serif.
+var systemSans = []string{"Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans", "Liberation Sans", "Noto Sans", "Inter", "Source Sans 3"}
 
 func serif(primary ...string) []string { return chain(primary, []string{embeddedSerif}) }
 func sans(primary ...string) []string  { return chain(primary, systemSans, []string{embeddedCM}) }

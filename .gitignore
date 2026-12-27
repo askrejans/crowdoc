@@ -1,5 +1,6 @@
 /crowdoc
 /dist/
+*.test
 *.pdf
 !examples/output/**/*.pdf
 !examples/pdf/*.pdf

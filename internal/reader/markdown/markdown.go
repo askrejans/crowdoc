@@ -101,7 +101,8 @@ func Fragment(ctx context.Context, src string, res *ast.Resources) ([]ast.Block,
 
 func convertSource(ctx context.Context, src string, res *ast.Resources) ([]ast.Block, []string) {
 	source := []byte(src)
-	root := md.Parser().Parse(gtext.NewReader(source))
+	pc := parser.NewContext(parser.WithIDs(newHeadingIDs()))
+	root := md.Parser().Parse(gtext.NewReader(source), parser.WithContext(pc))
 	c := newConverter(ctx, source, res)
 	blocks := c.document(root)
 	stripEscapeMarks(blocks)

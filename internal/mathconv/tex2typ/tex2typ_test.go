@@ -1,6 +1,7 @@
 package tex2typ
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -216,8 +217,14 @@ func TestLinearTime(t *testing.T) {
 		})
 		return float64(res.NsPerOp())
 	}
-	small, large := measure(2), measure(20)
-	if ratio := large / small; ratio > 25 {
+	// Other packages' tests compete for the processor; only a ratio that
+	// stays high is a property of the algorithm.
+	ratio := math.Inf(1)
+	for try := 0; try < 4 && ratio > 25; try++ {
+		small, large := measure(2), measure(20)
+		ratio = min(ratio, large/small)
+	}
+	if ratio > 25 {
 		t.Errorf("10x input took %.1fx longer", ratio)
 	}
 }

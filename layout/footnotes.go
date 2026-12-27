@@ -211,10 +211,6 @@ func (d *doc) matchNotes(ps []*proto) {
 	if len(d.notes) == 0 {
 		return
 	}
-	type cand struct {
-		w    *word
-		page int
-	}
 	byPage := map[int][]*word{}
 	visit := func(ls []*line) {
 		for _, l := range ls {

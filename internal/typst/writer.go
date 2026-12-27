@@ -55,14 +55,33 @@ type Hooks struct {
 
 // writer turns AST nodes into Typst markup.
 type writer struct {
-	sb             strings.Builder
 	hooks          Hooks
-	labels         map[string]bool
+	labels         map[string]bool // ids links and references may target
+	attached       map[string]bool // ids already attached to an element
 	unsafe         bool
 	warnings       []string
 	linksNote      bool
 	bibDone        bool
 	referenceTitle string
+}
+
+// label returns the markup attaching id to the element before it, or "".
+// Typst rejects a reference to a label that occurs twice, so a repeated id
+// (a \label used in two equations, a bookmark named like a heading) stays
+// with its first element.
+func (w *writer) label(id string) string {
+	if id == "" {
+		return ""
+	}
+	if w.attached[id] {
+		w.warn("identifier %q is used more than once; links go to its first use", id)
+		return ""
+	}
+	if w.attached == nil {
+		w.attached = map[string]bool{}
+	}
+	w.attached[id] = true
+	return labelSuffix(id)
 }
 
 func (w *writer) warn(format string, args ...any) {
@@ -165,9 +184,9 @@ func (w *writer) heading(h *ast.Heading) string {
 	}
 	body := w.inlines(ast.TrimInlines(h.Inlines), false)
 	if h.Unnumbered {
-		return fmt.Sprintf("#heading(level: %d, numbering: none)[%s]%s", level, body, labelSuffix(h.Attr.ID))
+		return fmt.Sprintf("#heading(level: %d, numbering: none)[%s]%s", level, body, w.label(h.Attr.ID))
 	}
-	return strings.Repeat("=", level) + " " + body + labelSuffix(h.Attr.ID)
+	return strings.Repeat("=", level) + " " + body + w.label(h.Attr.ID)
 }
 
 func (w *writer) codeBlock(cb *ast.CodeBlock) string {
@@ -188,7 +207,7 @@ func (w *writer) codeBlock(cb *ast.CodeBlock) string {
 		if cb.Caption != nil {
 			cap = content(w.inlinesAtStart(cb.Caption))
 		}
-		return "#figure(" + raw + ", caption: " + cap + ")" + labelSuffix(cb.Attr.ID)
+		return "#figure(" + raw + ", caption: " + cap + ")" + w.label(cb.Attr.ID)
 	}
 	return "#" + raw
 }
@@ -248,7 +267,7 @@ func (w *writer) mathBlock(m *ast.MathBlock) string {
 		return eq
 	}
 	w.labels[label] = true
-	return "#[#set math.equation(numbering: \"(1)\")\n" + eq + labelSuffix(label) + "]"
+	return "#[#set math.equation(numbering: \"(1)\")\n" + eq + w.label(label) + "]"
 }
 
 func (w *writer) math(tex string) MathResult {
@@ -328,6 +347,17 @@ var calloutKinds = map[string]bool{
 	"remark": true, "proof": true, "exercise": true, "solution": true,
 }
 
+// IsCallout reports whether a container is set as a callout box, theorem or
+// the like rather than only positioning its content.
+func IsCallout(a ast.Attr) bool {
+	for _, c := range a.Classes {
+		if calloutKinds[c] {
+			return true
+		}
+	}
+	return false
+}
+
 func (w *writer) div(d *ast.Div) string {
 	body := w.blocks(d.Blocks)
 	for _, cl := range d.Attr.Classes {
@@ -337,7 +367,7 @@ func (w *writer) div(d *ast.Div) string {
 			if len(d.Title) > 0 {
 				title = content(w.inlinesAtStart(d.Title))
 			}
-			return "#callout(kind: " + str(cl) + ", title: " + title + ")[" + body + "]" + labelSuffix(d.Attr.ID)
+			return "#callout(kind: " + str(cl) + ", title: " + title + ")[" + body + "]" + w.label(d.Attr.ID)
 		case cl == "appendix":
 			return "#cd-appendix[" + body + "]"
 		case cl == "center":
@@ -372,7 +402,7 @@ func (w *writer) figure(f *ast.Figure) string {
 	if f.Caption != nil {
 		cap = content(w.inlinesAtStart(f.Caption))
 	}
-	return "#figure(" + img + ", caption: " + cap + ")" + labelSuffix(f.Attr.ID)
+	return "#figure(" + img + ", caption: " + cap + ")" + w.label(f.Attr.ID)
 }
 
 // imageExpr returns a Typst expression (code mode) for an image.
@@ -650,7 +680,7 @@ func (w *writer) span(s *ast.Span) string {
 	inner := w.inlines(s.Inlines, true)
 	if s.Attr.ID != "" && w.labels[s.Attr.ID] {
 		// An anchor (bookmark) that links can point at.
-		anchor := "#metadata(none)" + labelSuffix(s.Attr.ID)
+		anchor := "#metadata(none)" + w.label(s.Attr.ID)
 		if inner == "" {
 			return anchor
 		}

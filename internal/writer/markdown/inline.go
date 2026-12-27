@@ -1035,7 +1035,7 @@ func (w *writer) ref(st *seqState, r *ast.Ref, c ictx) bool {
 // ---------------------------------------------------------------------------
 
 type textFlags struct {
-	afterMath, afterImage, afterBracket, afterCite, afterCode bool
+	afterMath, afterImage, afterBracket, afterCite bool
 }
 
 const escapeMarkRune = '﷐'

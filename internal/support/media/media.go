@@ -253,7 +253,7 @@ func (r *Resolver) fetch(u string) (string, []byte, error) {
 	req.Header.Set("Accept", "image/*")
 	resp, err := r.o.HTTPClient.Do(req)
 	if err != nil {
-		return "", nil, fmt.Errorf("download failed: %v", err)
+		return "", nil, fmt.Errorf("download failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {

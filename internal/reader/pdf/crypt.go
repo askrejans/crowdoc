@@ -18,6 +18,14 @@ import (
 // password.
 var ErrPassword = errors.New("this PDF is password-protected; remove the password and try again")
 
+// encryptionError names an encryption scheme that is not supported. For the
+// caller it is the same case as [ErrPassword]: the file has to be decrypted
+// first.
+type encryptionError string
+
+func (e encryptionError) Error() string        { return string(e) }
+func (e encryptionError) Is(target error) bool { return target == ErrPassword }
+
 type cryptMethod uint8
 
 const (
@@ -45,7 +53,7 @@ var passwordPad = []byte{
 
 func newSecurity(ed dict, id []byte, encRef ref) (*security, error) {
 	if f, _ := ed["Filter"].(name); f != "Standard" {
-		return nil, fmt.Errorf("this PDF uses an unsupported encryption handler (%s)", string(f))
+		return nil, encryptionError(fmt.Sprintf("this PDF uses an unsupported encryption handler (%s)", string(f)))
 	}
 	v, _ := integer(ed["V"])
 	r, _ := integer(ed["R"])
@@ -90,7 +98,7 @@ func newSecurity(ed dict, id []byte, encRef ref) (*security, error) {
 			keyLen = rc4KeyLen(ed["Length"])
 		}
 	default:
-		return nil, fmt.Errorf("this PDF uses an unsupported encryption version (V=%d)", v)
+		return nil, encryptionError(fmt.Sprintf("this PDF uses an unsupported encryption version (V=%d)", v))
 	}
 
 	if r >= 5 {

@@ -4,12 +4,14 @@ import (
 	"embed"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/askrejans/crowdoc/v2/ast"
+	"github.com/askrejans/crowdoc/v2/internal/support/doctype"
 )
 
 //go:embed assets/crowdoc.typ styles/*.typ
@@ -143,11 +145,8 @@ func collectLabels(doc *ast.Document, hooks Hooks) map[string]bool {
 		case *ast.CodeBlock:
 			labels[n.Attr.ID] = true
 		case *ast.Div:
-			for _, cl := range n.Attr.Classes {
-				if calloutKinds[cl] {
-					labels[n.Attr.ID] = true
-					break
-				}
+			if IsCallout(n.Attr) {
+				labels[n.Attr.ID] = true
 			}
 		case *ast.ReferenceList:
 			for _, e := range n.Entries {
@@ -171,13 +170,6 @@ func collectLabels(doc *ast.Document, hooks Hooks) map[string]bool {
 	})
 	delete(labels, "")
 	return labels
-}
-
-func firstClass(a ast.Attr) string {
-	if len(a.Classes) == 0 {
-		return ""
-	}
-	return a.Classes[0]
 }
 
 func furnitureMode(show *bool, designed bool) string {
@@ -226,7 +218,7 @@ func resolveSettings(doc *ast.Document, st *Style) Settings {
 		}
 		ast.WalkBlocks(doc.Blocks, func(b ast.Block) bool {
 			if p, ok := b.(*ast.Para); ok {
-				words += len(strings.Fields(ast.PlainText(p.Inlines)))
+				words += ast.CountWords(ast.PlainText(p.Inlines))
 			}
 			return true
 		})
@@ -238,14 +230,10 @@ func resolveSettings(doc *ast.Document, st *Style) Settings {
 	case st.Signatures == "always":
 		s.Signatures = true
 	case st.Signatures == "auto":
-		s.Signatures = looksLikeAgreement(doc.Meta.Title + " " + doc.Meta.DocType)
+		s.Signatures = doctype.IsAgreement(doc.Meta.DocType) || doctype.IsAgreement(doc.Meta.Title)
 	}
 	return s
 }
-
-var agreementRe = regexp.MustCompile(`(?i)agreement|contract|\bnda\b|līgums|ligums|vienošanās|vertrag|contrat|contrato|contratto|umowa|smlouva|sutartis|leping|sopimus|avtal|aftale|overeenkomst|szerződés|sözleşme|договор|угода`)
-
-func looksLikeAgreement(s string) bool { return agreementRe.MatchString(s) }
 
 // ---------------------------------------------------------------------------
 // Metadata dictionary
@@ -578,8 +566,21 @@ func (w *writer) colorsDict(m ast.Meta) string {
 			w.warn("unknown colour scheme %q (see --list-colors)", m.ColorScheme)
 		}
 	}
-	for k, v := range m.Colors {
-		k = strings.ToLower(strings.TrimSpace(k))
+	// Sorted, and exact role names last, so that {primary: …, accent: …}
+	// always resolves the same way.
+	names := make([]string, 0, len(m.Colors))
+	for k := range m.Colors {
+		names = append(names, k)
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if a, b := isColorKey(names[i]), isColorKey(names[j]); a != b {
+			return b
+		}
+		return names[i] < names[j]
+	})
+	for _, name := range names {
+		v := m.Colors[name]
+		k := strings.ToLower(strings.TrimSpace(name))
 		switch k {
 		case "background", "paper":
 			k = "page"
@@ -606,13 +607,7 @@ func (w *writer) colorsDict(m ast.Meta) string {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		known := false
-		for _, ck := range ColorKeys {
-			if ck == k {
-				known = true
-			}
-		}
-		if !known {
+		if !isColorKey(k) {
 			w.warn("unknown colour role %q (use one of %s)", k, strings.Join(ColorKeys, ", "))
 			continue
 		}
@@ -621,6 +616,10 @@ func (w *writer) colorsDict(m ast.Meta) string {
 		}
 	}
 	return d.String()
+}
+
+func isColorKey(k string) bool {
+	return slices.Contains(ColorKeys, strings.ToLower(strings.TrimSpace(k)))
 }
 
 func pageOfClosure(format string) string {

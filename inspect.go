@@ -6,6 +6,7 @@ import (
 
 	"github.com/askrejans/crowdoc/v2/ast"
 	"github.com/askrejans/crowdoc/v2/internal/pipeline"
+	"github.com/askrejans/crowdoc/v2/internal/typst"
 )
 
 // Outline summarises a parsed document without typesetting it.
@@ -54,9 +55,16 @@ type Counts struct {
 
 // Inspect parses src and summarises its structure.
 func Inspect(ctx context.Context, src Source, opts Options) (*Outline, error) {
+	o, _, err := InspectDocument(ctx, src, opts)
+	return o, err
+}
+
+// InspectDocument is [Inspect] that also returns the document it parsed, so
+// a caller needing both the outline and the text reads the source once.
+func InspectDocument(ctx context.Context, src Source, opts Options) (*Outline, *ast.Document, error) {
 	p, err := pipeline.Prepare(ctx, src.internal(), opts.internal())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	doc := p.Doc()
 	o := &Outline{
@@ -74,9 +82,9 @@ func Inspect(ctx context.Context, src Source, opts Options) (*Outline, error) {
 			o.Headings = append(o.Headings, HeadingInfo{Level: n.Level, Text: ast.PlainText(n.Inlines), ID: n.Attr.ID})
 		case *ast.Para:
 			o.Counts.Paragraphs++
-			o.Counts.Words += countWords(ast.PlainText(n.Inlines))
+			o.Counts.Words += ast.CountWords(ast.PlainText(n.Inlines))
 		case *ast.Plain:
-			o.Counts.Words += countWords(ast.PlainText(n.Inlines))
+			o.Counts.Words += ast.CountWords(ast.PlainText(n.Inlines))
 		case *ast.List, *ast.DefinitionList:
 			o.Counts.Lists++
 		case *ast.Table:
@@ -88,7 +96,9 @@ func Inspect(ctx context.Context, src Source, opts Options) (*Outline, error) {
 		case *ast.CodeBlock:
 			o.Counts.CodeBlocks++
 		case *ast.Div:
-			o.Counts.Callouts++
+			if typst.IsCallout(n.Attr) {
+				o.Counts.Callouts++
+			}
 		}
 		return true
 	})
@@ -112,19 +122,7 @@ func Inspect(ctx context.Context, src Source, opts Options) (*Outline, error) {
 	})
 	o.Citations = sortedKeys(keys)
 	o.Images = sortedKeys(images)
-	return o, nil
-}
-
-func countWords(s string) int {
-	n, in := 0, false
-	for _, r := range s {
-		space := r == ' ' || r == '\t' || r == '\n' || r == ' '
-		if !space && !in {
-			n++
-		}
-		in = !space
-	}
-	return n
+	return o, doc, nil
 }
 
 func sortedKeys(m map[string]bool) []string {

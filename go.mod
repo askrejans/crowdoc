@@ -1,6 +1,6 @@
 module github.com/askrejans/crowdoc/v2
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/ulikunitz/xz v0.5.18

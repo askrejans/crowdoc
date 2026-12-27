@@ -111,9 +111,8 @@ type Typst struct {
 	// fonts, for byte-identical output across machines.
 	IgnoreSystemFonts bool
 
-	fontsOnce sync.Once
-	fonts     map[string]bool
-	fontsErr  error
+	fontsMu sync.Mutex
+	fonts   map[string]bool
 }
 
 // Name implements Engine.
@@ -154,26 +153,28 @@ func (t *Typst) fontArgs(extra ...string) []string {
 	return args
 }
 
-// Fonts implements Engine. The list is computed once per Typst value.
+// Fonts implements Engine. The list is computed once per Typst value; a
+// failure (a cancelled context, say) is not remembered.
 func (t *Typst) Fonts(ctx context.Context) (map[string]bool, error) {
-	t.fontsOnce.Do(func() {
-		args := append([]string{"fonts"}, t.fontArgs()...)
-		cmd := exec.CommandContext(ctx, t.Path, args...)
-		cmd.Env = typstEnv()
-		out, err := cmd.Output()
-		if err != nil {
-			t.fontsErr = fmt.Errorf("listing fonts: %w", err)
-			return
+	t.fontsMu.Lock()
+	defer t.fontsMu.Unlock()
+	if t.fonts != nil {
+		return t.fonts, nil
+	}
+	cmd := exec.CommandContext(ctx, t.Path, append([]string{"fonts"}, t.fontArgs()...)...)
+	cmd.Env = typstEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("listing fonts: %w", err)
+	}
+	found := map[string]bool{}
+	for line := range strings.Lines(string(out)) {
+		if name := strings.TrimSpace(line); name != "" && !strings.HasPrefix(name, "├") && !strings.HasPrefix(name, "└") && !strings.HasPrefix(name, "│") {
+			found[strings.ToLower(name)] = true
 		}
-		t.fonts = map[string]bool{}
-		sc := bufio.NewScanner(bytes.NewReader(out))
-		for sc.Scan() {
-			if name := strings.TrimSpace(sc.Text()); name != "" && !strings.HasPrefix(name, "├") && !strings.HasPrefix(name, "└") && !strings.HasPrefix(name, "│") {
-				t.fonts[strings.ToLower(name)] = true
-			}
-		}
-	})
-	return t.fonts, t.fontsErr
+	}
+	t.fonts = found
+	return found, nil
 }
 
 // Compile implements Engine.

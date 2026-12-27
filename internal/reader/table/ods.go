@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"math"
 	"path"
 	"strconv"
 	"strings"
@@ -430,8 +431,9 @@ func isoDuration(s string) string {
 		}
 		rest = after
 	}
-	out := strconv.Itoa(h) + ":" + pad2(int64(m))
-	if s := int64(sec + 0.5); s > 0 {
+	total := int64(h)*3600 + int64(m)*60 + int64(math.Round(sec))
+	out := strconv.FormatInt(total/3600, 10) + ":" + pad2(total/60%60)
+	if s := total % 60; s > 0 {
 		out += ":" + pad2(s)
 	}
 	return out

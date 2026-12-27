@@ -141,7 +141,6 @@ func TestDefaultOutputPath(t *testing.T) {
 func TestEveryStyleCompiles(t *testing.T) {
 	eng := typstEngine(t)
 	for _, s := range Styles() {
-		s := s
 		t.Run(s.Name, func(t *testing.T) {
 			t.Parallel()
 			res, err := Convert(context.Background(), Source{Path: "examples/general/showcase.md"}, Options{Style: s.Name, Engine: eng})

@@ -60,6 +60,20 @@ func (l Limits) Normalized() Limits {
 // ErrLimit is returned when input exceeds a configured limit.
 var ErrLimit = errors.New("input exceeds processing limits")
 
+// ErrUnsupported is matched by errors about input no reader handles.
+var ErrUnsupported = errors.New("unsupported input format")
+
+// Unsupported returns an error that reads as formatted and matches
+// [ErrUnsupported].
+func Unsupported(format string, args ...any) error {
+	return unsupportedError(fmt.Sprintf(format, args...))
+}
+
+type unsupportedError string
+
+func (e unsupportedError) Error() string        { return string(e) }
+func (e unsupportedError) Is(target error) bool { return target == ErrUnsupported }
+
 // Warnings collects non-fatal problems found while reading.
 type Warnings struct{ list []string }
 

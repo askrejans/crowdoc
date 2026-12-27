@@ -53,7 +53,6 @@ var (
 	orderedRe   = regexp.MustCompile(`^(\(?)([0-9]{1,3}|[a-zA-Z]|[ivxlcdm]{1,6}|[IVXLCDM]{1,6})([.)])$`)
 	parenRe     = regexp.MustCompile(`^\(([0-9]{1,3}|[a-zA-Z]|[ivxlcdm]{1,6})\)$`)
 	numberingRe = regexp.MustCompile(`^(?:\d{1,3}(?:\.\d{1,3})*\.?|[IVXLC]{1,6}\.|[A-Z]\.(?:\d{1,3}\.?)*|§\s*\d+)$`)
-	refLabelRe  = regexp.MustCompile(`^\[\d{1,4}\]$`)
 )
 
 // taskMarkers are check boxes that mark task-list items.

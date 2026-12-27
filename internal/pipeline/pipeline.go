@@ -76,7 +76,7 @@ func prepare(ctx context.Context, src Source, opts Options) (*prepared, error) {
 	}
 	entry, ok := lookupFormat(format)
 	if !ok {
-		return nil, fmt.Errorf("input format %q is not supported", format)
+		return nil, rd.Unsupported("input format %q is not supported", format)
 	}
 	p.format = format
 
@@ -243,7 +243,7 @@ func chooseStyle(doc *ast.Document, format Format, opts Options) *typst.Style {
 			return s
 		}
 	}
-	name := styleForType(doc.Meta.DocType, doc.Meta.Title, format)
+	name := styleForType(doc.Meta.DocType, styleTitle(doc, format), format)
 	// Scholarly signals beat the generic default.
 	if name == "report" && doc.Meta.DocType == "" && (len(doc.Meta.Abstract) > 0 || len(doc.Meta.Bibliography) > 0) {
 		name = "article"

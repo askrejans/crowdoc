@@ -22,8 +22,6 @@ type line struct {
 	coreY0, coreY1, coreSize float64 // extent of the largest word, for grouping
 }
 
-func (l *line) h() float64 { return l.y1 - l.y0 }
-
 // buildLines groups the words of one page into visual lines.
 func buildLines(ws []*word, page int, ocr bool) []*line {
 	sort.SliceStable(ws, func(i, j int) bool {

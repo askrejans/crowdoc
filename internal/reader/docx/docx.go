@@ -197,7 +197,7 @@ func (r *reader) body(data []byte) ([]item, error) {
 			return nil, err
 		}
 		tok, err := dec.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

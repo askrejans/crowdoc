@@ -45,6 +45,35 @@ func TestFormatNumber(t *testing.T) {
 		{0, "yyyy-mm-dd", true, "1904-01-01", kDate},
 		{45306, `0 "days"`, false, "45306 days", kNumber},
 		{45306, `#,##0 "m²"`, false, "45,306 m²", kNumber},
+		// Literals between digits.
+		{123456789, "000-00-0000", false, "123-45-6789", kNumber},
+		{5551234567, "(000) 000-0000", false, "(555) 123-4567", kNumber},
+		{5551234, "[<=9999999]###-####;(###) ###-####", false, "555-1234", kNumber},
+		{5551234567, "[<=9999999]###-####;(###) ###-####", false, "(555) 123-4567", kNumber},
+		{1234567.5, "# ##0.00", false, "1234 567.50", kNumber},
+		{12, "# ##0", false, "12", kNumber},
+		{42, "00-00", false, "00-42", kNumber},
+		{-1234567, "000-0000", false, "-123-4567", kNumber},
+		// Unquoted and escaped characters beyond ASCII.
+		{12.5, "0.00 €", false, "12.50 €", kNumber},
+		{12.5, `0.00\€`, false, "12.50€", kNumber},
+		{12.5, `0.00_€`, false, "12.50", kNumber},
+		// The number as it is, with text around it.
+		{12.5, `General" kg"`, false, "12.5 kg", kNumber},
+		{-12.5, `General" kg"`, false, "-12.5 kg", kNumber},
+		{12.5, `@" kg"`, false, "12.5 kg", kNumber},
+		// Conditions and scaling.
+		{1500, `[>=1000]0.0,"k";0`, false, "1.5k", kNumber},
+		{500, `[>=1000]0.0,"k";0`, false, "500", kNumber},
+		{-500, `[>=1000]0.0,"k";0`, false, "-500", kNumber},
+		{2500000, `[>=1000000]0.0,,"M";[>=1000]0.0,"k";0`, false, "2.5M", kNumber},
+		{2500, `[>=1000000]0.0,,"M";[>=1000]0.0,"k";0`, false, "2.5k", kNumber},
+		{25, `[>=1000000]0.0,,"M";[>=1000]0.0,"k";0`, false, "25", kNumber},
+		{5, `[Red][>=10]"big";"small"`, false, "small", kNumber},
+		// Values no calendar has.
+		{-1, "yyyy-mm-dd", false, "-1", kNumber},
+		{9e9, "yyyy-mm-dd", false, "9000000000", kNumber},
+		{0.0625, "[mm]:ss", false, "90:00", kDate},
 	}
 	for _, tc := range tests {
 		got, kind := formatNumber(tc.v, tc.code, tc.date1904)
@@ -91,6 +120,9 @@ func TestISODates(t *testing.T) {
 		}
 	}
 	if got := isoDuration("PT10H05M30S"); got != "10:05:30" {
+		t.Errorf("isoDuration = %q", got)
+	}
+	if got := isoDuration("PT10H59M59.7S"); got != "11:00" {
 		t.Errorf("isoDuration = %q", got)
 	}
 	if got := isoDuration("PT08H00M00S"); got != "8:00" {

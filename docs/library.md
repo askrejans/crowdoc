@@ -80,7 +80,23 @@ fmt.Println(outline.Title, outline.Language, outline.Counts.Figures, outline.Cit
 for _, h := range outline.Headings { fmt.Println(strings.Repeat("  ", h.Level-1) + h.Text) }
 
 doc, warnings, err := crowdoc.Parse(ctx, src, opts) // the full *ast.Document
+outline, doc, err := crowdoc.InspectDocument(ctx, src, opts) // both, reading the source once
 ```
+
+## Errors
+
+Match why a source was rejected with `errors.Is`:
+
+| Error | Meaning |
+|---|---|
+| `ErrNoInput` | The source has neither a path, data nor a document |
+| `ErrUnsupportedFormat` | Not a format crowdoc reads (legacy `.doc`/`.xls`, unknown binary data) |
+| `ErrPasswordProtected` | The PDF needs a password or uses an encryption scheme crowdoc cannot read |
+| `ErrNoTextLayer` | The PDF holds only page images; run OCR and use the `layout` package |
+| `ErrTooLarge` | The input exceeds the limits against decompression bombs |
+| `ErrEngineNotFound` | No Typst executable is installed |
+
+A project the engine rejects returns a `*crowdoc.CompileError` with diagnostics.
 
 ## Documents built in code
 
@@ -174,7 +190,8 @@ project never asks for a missing family.
 `crowdoc.InstallFonts(ctx, []string{"core"}, progress)` downloads the curated
 open-licence families (68 families; sets `core`, `extended`, `cjk`, `emoji`)
 into the user cache directory, verifying SHA-256 checksums.
-`crowdoc.FontDirs(nil)` returns the directories crowdoc uses. TeX Live font
+`crowdoc.InstallFontsTo(ctx, dir, sets, progress)` uses a directory of your
+choice instead (add it to `Options.FontDirs`). `crowdoc.FontDirs(nil)` returns the directories crowdoc uses. TeX Live font
 trees are found automatically; only the subdirectories a document needs are
 given to the engine.
 

@@ -609,7 +609,7 @@ func (ft *pdfFont) simpleWidth(c byte, text string) float64 {
 func (ft *pdfFont) decodeComposite(s []byte, fn func(g glyph)) {
 	for i := 0; i < len(s); {
 		var code uint32
-		n := 2
+		var n int
 		if ft.encUTF16 && ft.enc == nil {
 			text, k := decodeUTF16Code(s[i:])
 			n = k

@@ -55,7 +55,7 @@ func TestListings(t *testing.T) {
 }
 
 func TestBatchOutputsNeverCollide(t *testing.T) {
-	got := batchOutputs("in", "in", []string{"in/a.md", "in/r.docx", "in/r.odt", "in/s.pdf", "in/sub/t.txt"})
+	got := batchOutputs("in", "in", ".pdf", []string{"in/a.md", "in/r.docx", "in/r.odt", "in/s.pdf", "in/sub/t.txt"})
 	want := map[string]string{
 		"in/a.md":      "in/a.pdf",
 		"in/r.docx":    "in/r-docx.pdf",

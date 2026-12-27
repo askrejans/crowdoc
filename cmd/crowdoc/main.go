@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -45,8 +44,9 @@ type cli struct {
 
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer cancel()
-	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	cancel()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "crowdoc:", err)
 		os.Exit(1)
 	}
@@ -176,10 +176,6 @@ func convertOne(ctx context.Context, c *cli, in, out string, opts crowdoc.Option
 		printWarnings(stderr, res.Warnings, c.quiet)
 	}
 	if err != nil {
-		var nf interface{ Unwrap() error }
-		if errors.As(err, &nf) && errors.Is(err, crowdoc.ErrEngineNotFound) {
-			return fmt.Errorf("%w\nRun `crowdoc engine install` to download the Typst engine (one-time, about 15 MB)", err)
-		}
 		return err
 	}
 	if out == "" {

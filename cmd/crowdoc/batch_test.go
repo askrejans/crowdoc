@@ -14,7 +14,7 @@ import (
 
 func TestBatchOutputsResolveSecondaryCollisions(t *testing.T) {
 	files := []string{"in/r.md", "in/r.docx", "in/r-md.md", "in/r-md-2.pdf", "in/r-md-2-pdf.md", "in/r-docx.pdf"}
-	got := batchOutputs("in", "in", files)
+	got := batchOutputs("in", "in", ".pdf", files)
 	used := map[string]bool{}
 	for _, f := range files {
 		used[f] = true
@@ -32,7 +32,7 @@ func TestBatchOutputsResolveSecondaryCollisions(t *testing.T) {
 	for i, j := 0, len(files)-1; i < j; i, j = i+1, j-1 {
 		files[i], files[j] = files[j], files[i]
 	}
-	if other := batchOutputs("in", "in", files); !reflect.DeepEqual(got, other) {
+	if other := batchOutputs("in", "in", ".pdf", files); !reflect.DeepEqual(got, other) {
 		t.Fatalf("output names depend on input order: %v vs %v", got, other)
 	}
 }
@@ -90,5 +90,26 @@ func TestBatchCanWriteAlongsideInputs(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "note.pdf")); err != nil {
 		t.Fatalf("input directory was skipped: %v", err)
+	}
+}
+
+func TestBatchMarkdown(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{"a.md": "# A\n\nBody.", "b.html": "<h1>B</h1><p>Text.</p>"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out bytes.Buffer
+	if err := runBatch(context.Background(), &cli{batchDir: dir, markdown: true}, crowdoc.Options{}, &out, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.md", "b.md"} {
+		if _, err := os.Stat(filepath.Join(dir, "markdown", name)); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := runBatch(context.Background(), &cli{batchDir: dir, emitSource: true}, crowdoc.Options{}, &out, &out); err == nil {
+		t.Error("--batch --typst was accepted and ignored")
 	}
 }
