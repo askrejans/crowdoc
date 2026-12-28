@@ -30,6 +30,7 @@ type doc struct {
 	// lines are then not taken for headings.
 	taggedHeadings bool
 	imgCount       int
+	rtl            bool // some page was mirrored (see mirrorRTL)
 }
 
 // minFigureSide is the smallest image (points) kept as a figure; smaller
@@ -76,7 +77,23 @@ func Reconstruct(ctx context.Context, pages []Page, res *ast.Resources, o Option
 				data: im.Data, mediaType: im.MediaType, page: i})
 		}
 		assignLinks(pd.words, p.Links)
-		pd.lines = buildLines(pd.words, i, ocr)
+		mirrored := false
+		if ocr {
+			lineBoxes(pd.words)
+			straighten(pd.words, pd.images)
+			mirrored = mirrorRTL(pd.words, pd.images, pd.w)
+			d.rtl = d.rtl || mirrored
+		}
+		if ocr {
+			pd.lines = buildOCRLines(pd.words, i)
+		} else {
+			pd.lines = buildLines(pd.words, i)
+		}
+		if mirrored {
+			for _, l := range pd.lines {
+				l.restoreLTR()
+			}
+		}
 		d.pages = append(d.pages, pd)
 	}
 	d.bodyStats()
@@ -98,7 +115,13 @@ func Reconstruct(ctx context.Context, pages []Page, res *ast.Resources, o Option
 			return nil, d.meta, nil
 		}
 		gutters := findGutters(p, d.body)
-		d.flows = append(d.flows, buildFlows(p, gutters)...)
+		flows := buildFlows(p, gutters)
+		if ocr {
+			for _, f := range flows {
+				repairBullets(f)
+			}
+		}
+		d.flows = append(d.flows, flows...)
 	}
 	d.meta = d.extractTitle()
 	d.coverMeta()
@@ -114,6 +137,9 @@ func Reconstruct(ctx context.Context, pages []Page, res *ast.Resources, o Option
 	}
 	blocks = extractFrontMatter(blocks, &d.meta)
 	blocks = append(blocks, d.endNotes()...)
+	if d.rtl {
+		mirrorAlign(blocks)
+	}
 	return blocks, d.meta, nil
 }
 

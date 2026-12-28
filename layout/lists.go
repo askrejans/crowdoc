@@ -87,12 +87,12 @@ func (d *doc) rawMarker(l *line, f *flow) (marker, bool) {
 	if !ok || w.sup {
 		return marker{}, false
 	}
-	if gap < 0.15*l.size {
-		return marker{}, false
+	if gap < 0.15*l.size && !(w.flat && gap > 0) {
+		return marker{}, false // line-high boxes are padded: any gap will do
 	}
 	m.x, m.textX, m.gap, m.words = w.x0, next.x0, gap, n
 	tagged := w.role == RoleListLabel
-	if m.ordered && !tagged && (gap < 0.25*l.size || w.bold && l.size > d.body*1.1) {
+	if m.ordered && !tagged && (gap < 0.25*l.size && !w.flat || w.bold && l.size > d.body*1.1) {
 		return marker{}, false
 	}
 	return m, true

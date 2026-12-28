@@ -4,6 +4,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -23,7 +24,7 @@ type line struct {
 }
 
 // buildLines groups the words of one page into visual lines.
-func buildLines(ws []*word, page int, ocr bool) []*line {
+func buildLines(ws []*word, page int) []*line {
 	sort.SliceStable(ws, func(i, j int) bool {
 		ci, cj := ws[i].cy(), ws[j].cy()
 		if ci != cj {
@@ -54,7 +55,7 @@ func buildLines(ws []*word, page int, ocr bool) []*line {
 			best, bestOv = l, ov
 		}
 		if best == nil {
-			lines = append(lines, &line{words: []*word{w}, coreY0: w.y0, coreY1: w.y1, coreSize: w.size, page: page, ocr: ocr})
+			lines = append(lines, &line{words: []*word{w}, coreY0: w.y0, coreY1: w.y1, coreSize: w.size, page: page})
 			continue
 		}
 		best.words = append(best.words, w)
@@ -158,7 +159,7 @@ func (l *line) markOCRScripts() {
 	}
 	m := median(ems)
 	for _, w := range l.words {
-		if w.em > 0 && w.em < 0.7*m && w.y1 < l.base-0.25*m {
+		if w.em > 0 && measuredScript(w.text) && w.em < 0.7*m && w.y1 < l.base-0.25*m {
 			w.sup = true
 			w.size = w.em
 			continue
@@ -219,6 +220,16 @@ func spaceBefore(a, b *word) bool {
 	// Latin/Cyrillic words (e.g. "a", "I", "à") while avoiding spurious spaces
 	// inside CJK character runs.
 	if a.ocr && b.ocr {
+		la, fb := lastRune(a.text), firstRune(b.text)
+		switch {
+		case unspaced(la) && unspaced(fb):
+			// Chinese and Japanese set no spaces: engines cut the text at
+			// words or single characters all the same.
+			return gap > 0.9*sz
+		case unicode.Is(unicode.Hangul, la) && unicode.Is(unicode.Hangul, fb):
+			// Korean does, and engines may report single syllables.
+			return gap > 0.17*sz
+		}
 		ra, rb := utf8.RuneCountInString(a.text), utf8.RuneCountInString(b.text)
 		if ra > 1 && rb > 1 {
 			return gap > -0.3*sz
@@ -228,6 +239,11 @@ func spaceBefore(a, b *word) bool {
 		}
 	}
 	return gap > 0.12*sz
+}
+
+// unspaced reports whether r belongs to a script written without spaces.
+func unspaced(r rune) bool {
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) || r >= 0x3001 && r <= 0x303F || r >= 0xFF01 && r <= 0xFF65
 }
 
 func isCJKWord(s string) bool {

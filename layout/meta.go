@@ -85,7 +85,7 @@ func (d *doc) plainTitle(lines []*line) []int {
 	}
 	l := lines[0]
 	text := l.text()
-	if len(l.words) > 10 || !hasLetter(text) || strings.ToUpper(text) != text || numberingDepth(l.words[0].text) > 0 {
+	if len(l.words) > 10 || !hasLetter(text) || strings.ToUpper(text) != text || strings.ToLower(text) == text || numberingDepth(l.words[0].text) > 0 {
 		return nil
 	}
 	if lines[1].y0-l.y1 < 0.8*l.size {

@@ -22,6 +22,8 @@ type word struct {
 	role               Role
 	em                 float64 // OCR: the font size estimated from the box, 0 if unknown
 	ocr                bool    // from a run without font metrics (OCR): runs are whole words
+	flat               bool    // OCR: the box height does not depend on the letters
+	inOrder            bool    // position follows the reading order of a right-to-left line
 }
 
 func (w *word) w() float64  { return w.x1 - w.x0 }
@@ -109,10 +111,16 @@ func makeWords(p Page) []*word {
 			continue
 		}
 		per := r.W / float64(total)
+		rtl := base.ocr && mostlyRTL(text)
 		for _, f := range splitKeepOffsets(text) {
 			w := base
 			w.text = f.s
 			w.x0 = r.X + per*float64(f.start)
+			if rtl {
+				// The text of the line is in reading order, from the right.
+				w.x0 = r.X + r.W - per*float64(f.start+utf8.RuneCountInString(f.s))
+				w.inOrder = true
+			}
 			w.x1 = w.x0 + per*float64(utf8.RuneCountInString(f.s))
 			out = append(out, &w)
 		}
@@ -201,6 +209,12 @@ func dedupe(ws []*word) []*word {
 // ascenders or accents, plus 0.22 with descenders. It returns 0 for text
 // without letters or digits, whose height says nothing about the size.
 func inkRatio(text string) float64 {
+	top, bottom := inkExtent(text)
+	return top + bottom
+}
+
+// inkExtent splits [inkRatio] into the parts above and below the baseline.
+func inkExtent(text string) (float64, float64) {
 	top, bottom, known := 0.5, 0.0, false
 	for _, r := range norm.NFD.String(text) {
 		switch {
@@ -218,12 +232,18 @@ func inkRatio(text string) float64 {
 			top, bottom, known = max(top, 0.68), 0.22, true
 		case r == 'i':
 			top, known = max(top, 0.68), true
+		case unicode.In(r, unicode.Han, unicode.Hangul, unicode.Hiragana, unicode.Katakana):
+			top, bottom, known = 0.8, max(bottom, 0.08), true
+		case unicode.In(r, unicode.Arabic, unicode.Devanagari, unicode.Bengali, unicode.Thai):
+			top, bottom, known = max(top, 0.7), max(bottom, 0.2), true
+		case unicode.Is(unicode.Hebrew, r):
+			top, known = max(top, 0.62), true
 		case unicode.IsLetter(r):
 			known = true
 		}
 	}
 	if !known {
-		return 0
+		return 0, 0
 	}
-	return top + bottom
+	return top, bottom
 }

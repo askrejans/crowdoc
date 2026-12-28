@@ -38,6 +38,9 @@
 //     per line is used). Leave Bold, Italic and Mono false unless the
 //     engine reports font attributes.
 //   - Set Page.Width and Page.Height to the image size in points.
+//   - A run may hold a whole line when the engine reports no words, as for
+//     Chinese and Japanese; it is split at its spaces. Give right-to-left
+//     lines in reading order.
 //   - Filter low-confidence words before calling; layout does not see
 //     confidences.
 //   - Engines that detect paragraphs may pass the paragraph number in
